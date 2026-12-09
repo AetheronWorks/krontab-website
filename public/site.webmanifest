@@ -1,0 +1,14 @@
+{
+  "name": "Krontab",
+  "short_name": "Krontab",
+  "description": "Effortless roster fixing",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F5F0",
+  "theme_color": "#F7F5F0",
+  "icons": [
+    { "src": "web/favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "web/favicon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "web/android-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
