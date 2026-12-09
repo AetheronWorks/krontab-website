@@ -31,6 +31,13 @@ the 1080p file when someone taps "How it works" on a large screen. The poster is
 
 - `?hero=split`: show the older split hero for comparison
 
+## Deploy (GitHub Pages)
+
+`.github/workflows/deploy.yml` builds and publishes the site on every push to `main`.
+One-time setup: repository Settings > Pages > Source: **GitHub Actions**.
+Live at https://aetheronworks.github.io/krontab-website/. To connect the waitlist form,
+add a repository variable `VITE_APPLY_ENDPOINT` (Settings > Secrets and variables > Actions > Variables).
+
 ## Before launch
 
 See `../LAUNCH-CHECKLIST.md`. It covers the form endpoint, privacy notice, canonical domain,

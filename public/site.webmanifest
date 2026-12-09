@@ -2,7 +2,7 @@
   "name": "Krontab",
   "short_name": "Krontab",
   "description": "Effortless roster fixing",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#F7F5F0",
   "theme_color": "#F7F5F0",
