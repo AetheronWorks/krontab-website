@@ -304,7 +304,7 @@ function Kpi({ value, label, live }) {
 }
 
 export default function Generate() {
-  const q = new URLSearchParams(window.location.search);
+  const q = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
   const frozen = q.get('gt') !== null;
   const reduce = prefersReducedMotion();
   const [t, setT] = useState(() => frozen ? Math.min(+q.get('gt') || 0, S.end) : reduce ? S.end : 0);

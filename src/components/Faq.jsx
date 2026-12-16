@@ -1,4 +1,4 @@
-﻿import Box from '@mui/material/Box';
+import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Accordion from '@mui/material/Accordion';
 import AccordionSummary from '@mui/material/AccordionSummary';
@@ -8,7 +8,10 @@ import { Wrap, Section } from './ui';
 import { C } from '../theme';
 import { track } from '../analytics';
 
-const FAQ = [
+/* Also published as FAQPage structured data (src/entry-server.jsx), so answers here are what
+   search and AI answer engines quote. Keep them factual and self-contained. */
+export const FAQ = [
+  ['What is Krontab?', ['Krontab is a roster app for restaurants in the GCC. It handles rosters, sick calls, shift swaps and leave in one easy app, for kitchen and front-of-house teams. Krontab is in development and is inviting founding restaurants to join the waitlist.']],
   ['How does Krontab handle a sick call at night?', ['Krontab suggests the best person: rested, right skills, no overtime. You send the request in one tap, and they accept in the app. Every step is tracked until the shift is confirmed.']],
   ['Does Krontab decide who works?', ['No. Krontab suggests; a manager makes the call. Whether someone can work a shift is checked against fixed rules: skills, availability, rest and hours.']],
   ['Can a manager say no to a suggestion?', ['Yes. You can send the shift to someone else, change the roster yourself, or leave the shift open. Nothing changes until you approve it.']],

@@ -27,11 +27,15 @@ export default function Footer() {
           </Box>
           <Box id="privacy" sx={{ gridColumn: { sm: '1 / -1', md: 'auto' } }}>
             <H>Privacy notice</H>
-            {/* LAUNCH BLOCKER: replace with the full, legally reviewed privacy notice (data-protection law of each GCC country you operate in). */}
+            {/* Summary only. The full policy is privacy.html (src/components/PrivacyPolicy.jsx); keep both in step. */}
             <Typography sx={{ color: C.t3, fontSize: '0.8125rem' }}>
-              The waitlist form collects your name, your email and, if you choose to give it, your WhatsApp number. We use it only to contact you about the waitlist. A full privacy notice, including where data is stored and how to ask for deletion, will be published before sign-ups open.
+              The waitlist form collects your name, your email and, if you choose to give it, your WhatsApp number. We use them only to contact you about the waitlist and Krontab's launch, and we don't sell or share them for marketing.
             </Typography>
-            <Typography sx={{ color: C.t3, fontSize: '0.8125rem', mt: 1 }}>This page doesn't use advertising cookies. Any analytics record page events without personal details.</Typography>
+            <Typography sx={{ color: C.t3, fontSize: '0.8125rem', mt: 1 }}>
+              Your details are stored in our database hosted by Supabase, and waitlist emails are sent through Resend. To stop abuse, we keep a one-way hash of your IP address for up to a day{import.meta.env.VITE_TURNSTILE_SITE_KEY ? ', and Cloudflare Turnstile checks that the form is used by a person' : ''}. See the full policy for how long we keep your details and how to ask for a copy or deletion.
+            </Typography>
+            <Typography sx={{ color: C.t3, fontSize: '0.8125rem', mt: 1 }}>This site sets no cookies and runs no advertising or tracking scripts.</Typography>
+            <Box component="a" href="privacy.html" sx={{ display: 'inline-block', mt: 1, color: C.forest, fontSize: '0.8125rem', fontWeight: 600 }}>Read the full privacy policy</Box>
           </Box>
         </Box>
         <Box sx={{ mt: 4, fontSize: '0.75rem', color: C.t3, lineHeight: 1.7, display: 'grid', gap: 1 }}>

@@ -1,0 +1,8 @@
+# Supabase CLI project config (only the settings this project relies on).
+# `npx supabase link --project-ref <ref>` and `npx supabase functions deploy` read this file.
+project_id = "krontab-landing"
+
+[functions.waitlist]
+# The landing page is public and has no user sessions, so the function does not require a
+# Supabase JWT. It enforces its own origin allowlist, rate limiting and bot checks instead.
+verify_jwt = false

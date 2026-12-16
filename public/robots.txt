@@ -1,0 +1,5 @@
+# Krontab: all search engines and AI answer engines are welcome to crawl this site.
+User-agent: *
+Allow: /
+
+Sitemap: https://krontab.co/sitemap.xml

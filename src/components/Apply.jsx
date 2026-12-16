@@ -4,23 +4,38 @@ import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
 import TrendingUpRounded from '@mui/icons-material/TrendingUpRounded';
 import { Wrap, Tag } from './ui';
+import Turnstile from './Turnstile';
 import { C } from '../theme';
 import { track } from '../analytics';
+import { submitWaitlist } from '../waitlist';
 
-/* LAUNCH BLOCKER: set VITE_APPLY_ENDPOINT (in .env) to the real form backend or CRM webhook.
-   Without it the form validates, then says plainly that nothing was sent. */
-const ENDPOINT = (import.meta.env.VITE_APPLY_ENDPOINT || '').trim();
+/* Waitlist backend: the Supabase Edge Function `waitlist` (see README "Waitlist backend").
+   VITE_APPLY_ENDPOINT = https://<project-ref>.supabase.co/functions/v1/waitlist
+   VITE_TURNSTILE_SITE_KEY (optional) turns on the Cloudflare Turnstile bot check. */
+const ENV_ENDPOINT = (import.meta.env.VITE_APPLY_ENDPOINT || '').trim();
+const ENV_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim();
 
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const phoneOk = v => /^\+?[\d\s()-]{8,20}$/.test(v) && v.replace(/\D/g, '').length >= 8;
+export const normalizePhone = v => { const c = v.trim().replace(/[\s().\-\u00a0]/g, ''); return c.startsWith('00') ? '+' + c.slice(2) : c; };
+const phoneOk = v => /^\+[1-9]\d{7,14}$/.test(normalizePhone(v));
 const RULES = {
   name: v => v.trim().length >= 2 || 'Enter your name.',
   email: v => { v = v.trim(); if (!v) return 'Enter your email.'; return emailRe.test(v) || 'Enter a valid email, like name@restaurant.com.'; },
-  whatsapp: v => !v.trim() || phoneOk(v.trim()) || 'Enter the number with its country code, like +971 50 123 4567, or leave it empty.',
+  whatsapp: v => !v.trim() || phoneOk(v) || 'Enter the number with its country code, like +971 50 123 4567, or leave it empty.',
+};
+
+const MSG = {
+  fix: n => (n === 1 ? 'Please fix the highlighted field.' : `Please fix the ${n} highlighted fields.`),
+  duplicate: "This email is already on the waitlist, so there's nothing more to do. We'll be in touch when founding spots open.",
+  bot: "We couldn't complete the security check. Please try again.",
+  botPending: 'The security check is still running. Please wait a moment and try again.',
+  rate: 'Too many attempts from your connection. Please wait a few minutes and try again. Your details are still here.',
+  error: "We couldn't reach the waitlist, so you haven't been added yet. Your details are still here. Please try again in a moment.",
 };
 
 const Perk = ({ icon: Icon, title, children }) => (
@@ -33,16 +48,19 @@ const Perk = ({ icon: Icon, title, children }) => (
   </Box>
 );
 
-export default function Apply() {
+export default function Apply({ endpoint = ENV_ENDPOINT, turnstileSiteKey = ENV_SITE_KEY }) {
   const [v, setV] = useState({ name: '', email: '', whatsapp: '', website: '' });
   const [err, setErr] = useState({});
   const [touched, setTouched] = useState({});
   const [status, setStatus] = useState(null); // {sev, text}
   const [sending, setSending] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(null); // { email, confirmationEmailSent } once the backend confirms the save
+  const [botToken, setBotToken] = useState('');
+  const inFlight = useRef(false); // blocks double submits before React re-renders
   const started = useRef(false);
   const refs = useRef({});
   const doneRef = useRef(null);
+  const turnstile = useRef(null);
 
   const check = (name, val, force) => {
     if (!RULES[name]) return true;
@@ -60,32 +78,48 @@ export default function Apply() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (inFlight.current) return;
     setStatus(null);
-    if (v.website) return; // honeypot: silently drop bots
     const bad = Object.keys(RULES).filter(k => !check(k, v[k], true));
     setTouched(Object.fromEntries(Object.keys(RULES).map(k => [k, true])));
     if (bad.length) {
       bad.forEach(f => track('form_field_error', { field: f }));
       refs.current[bad[0]]?.focus();
-      setStatus({ sev: 'error', text: bad.length === 1 ? 'Please fix the highlighted field.' : `Please fix the ${bad.length} highlighted fields.` });
+      setStatus({ sev: 'error', text: MSG.fix(bad.length) });
       return;
     }
-    if (!ENDPOINT) {
-      console.warn('[Krontab] VITE_APPLY_ENDPOINT is not set. Configure the form backend before launch.');
-      setStatus({ sev: 'warning', text: 'Not sent. This form isn\'t connected to an inbox yet, so you have not been added to the waitlist. Sign-ups open at launch.' });
-      return;
-    }
-    const { website, ...data } = v; // eslint-disable-line no-unused-vars
+    if (!endpoint) console.error('[Krontab] VITE_APPLY_ENDPOINT is not set, so the waitlist form cannot submit.');
+    if (turnstileSiteKey && !botToken) { setStatus({ sev: 'info', text: MSG.botPending }); return; }
+
+    inFlight.current = true;
     setSending(true);
+    const payload = { name: v.name, email: v.email, whatsapp: v.whatsapp.trim() ? normalizePhone(v.whatsapp) : null, website: v.website };
+    if (turnstileSiteKey) payload.turnstileToken = botToken;
     try {
-      const res = await fetch(ENDPOINT, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      track('form_submit', { whatsapp: data.whatsapp.trim() ? 'yes' : 'no' });
-      setDone(true);
-      setTimeout(() => doneRef.current?.focus(), 0);
-    } catch {
-      setStatus({ sev: 'error', text: 'Something went wrong and your details were not sent. Please try again in a moment.' });
-    } finally { setSending(false); }
+      const r = await submitWaitlist(endpoint, payload);
+      if (turnstileSiteKey) turnstile.current?.reset(); // tokens are single-use
+      if (r.kind === 'success') {
+        track('form_submit', { whatsapp: payload.whatsapp ? 'yes' : 'no' });
+        setDone({ email: v.email.trim(), confirmationEmailSent: r.confirmationEmailSent });
+        setTimeout(() => doneRef.current?.focus(), 0);
+        return;
+      }
+      track('form_submit_error', { kind: r.kind });
+      if (r.kind === 'duplicate') setStatus({ sev: 'info', text: MSG.duplicate });
+      else if (r.kind === 'validation') {
+        const fields = Object.keys(r.fields).filter(k => k in RULES);
+        if (fields.length) {
+          setErr(e2 => ({ ...e2, ...Object.fromEntries(fields.map(k => [k, String(r.fields[k])])) }));
+          refs.current[fields[0]]?.focus();
+          setStatus({ sev: 'error', text: MSG.fix(fields.length) });
+        } else setStatus({ sev: 'error', text: MSG.error });
+      } else if (r.kind === 'bot') setStatus({ sev: 'warning', text: MSG.bot });
+      else if (r.kind === 'rate_limited') setStatus({ sev: 'warning', text: MSG.rate });
+      else setStatus({ sev: 'error', text: MSG.error });
+    } finally {
+      inFlight.current = false;
+      setSending(false);
+    }
   };
 
   const helper = (name, hint) => err[name] || hint || ' ';
@@ -114,7 +148,11 @@ export default function Apply() {
               <Box ref={doneRef} tabIndex={-1} sx={{ textAlign: 'center', py: 4, outline: 'none' }}>
                 <Box sx={{ width: 52, height: 52, borderRadius: '50%', bgcolor: C.closed, color: C.ink, display: 'grid', placeItems: 'center', mx: 'auto', mb: 2 }}><CheckRounded /></Box>
                 <Typography variant="h3" component="h3">You're on the waitlist</Typography>
-                <Typography sx={{ color: C.muted, mt: 1, maxWidth: 420, mx: 'auto' }}>Thank you. We'll email you when a founding spot opens for your restaurant.</Typography>
+                <Typography sx={{ color: C.muted, mt: 1, maxWidth: 420, mx: 'auto' }}>
+                  {done.confirmationEmailSent
+                    ? <>Thank you. Your details are saved and we've sent a confirmation to <b>{done.email}</b>. We'll be in touch when a founding spot opens.</>
+                    : <>Thank you. Your details are saved. We'll email <b>{done.email}</b> when a founding spot opens for your restaurant.</>}
+                </Typography>
               </Box>
             ) : (
               <>
@@ -130,10 +168,14 @@ export default function Apply() {
                   <label htmlFor="f-website">Leave this empty</label>
                   <input id="f-website" name="website" tabIndex={-1} autoComplete="off" value={v.website} onChange={e => setV(s => ({ ...s, website: e.target.value }))} />
                 </Box>
+                {turnstileSiteKey && <Turnstile ref={turnstile} siteKey={turnstileSiteKey} onToken={setBotToken} />}
                 <Box role="status" aria-live="polite">{status && <Alert severity={status.sev} sx={{ mb: 2 }}>{status.text}</Alert>}</Box>
-                <Button type="submit" variant="contained" size="large" fullWidth disabled={sending}>{sending ? 'Sending…' : 'Join the waitlist'}</Button>
+                <Button type="submit" variant="contained" size="large" fullWidth disabled={sending} aria-busy={sending}
+                  startIcon={sending ? <CircularProgress size={18} color="inherit" aria-hidden /> : null}>
+                  {sending ? 'Joining…' : 'Join the waitlist'}
+                </Button>
                 <Typography sx={{ fontSize: '0.75rem', color: C.t3, mt: 1.5 }}>
-                  We use these details only to contact you about the waitlist. See the <Box component="a" href="#privacy" sx={{ color: C.muted }}>privacy notice</Box>.
+                  We use these details only to contact you about the waitlist. See our <Box component="a" href="privacy.html" sx={{ color: C.muted }}>privacy policy</Box>.
                 </Typography>
               </>
             )}

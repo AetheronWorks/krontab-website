@@ -34,7 +34,8 @@ function Covered({ children }) {
         display: 'inline-flex', alignItems: 'center', gap: '4px', fontFamily: 'Inter, sans-serif', fontSize: { xs: '0.75rem', md: '0.875rem' }, fontWeight: 700,
         letterSpacing: 0, lineHeight: 1, px: 1, py: '5px', borderRadius: 999, bgcolor: ok ? C.closed : C.brick, color: ok ? C.ink : '#fff',
         opacity: on ? 1 : 0, transition: 'opacity .35s, background-color .45s, color .45s, transform .5s cubic-bezier(.2,.7,.2,1)' }}>
-        {ok && <CheckRounded sx={{ fontSize: '1.1em' }} />}{ok ? 'Covered' : 'Short-staffed'}
+        {/* Label drawn with CSS so it isn't part of the <h1> text that search engines read. */}
+        {ok && <CheckRounded sx={{ fontSize: '1.1em' }} />}<Box component="span" sx={{ '&::after': { content: ok ? '"Covered"' : '"Short-staffed"' } }} />
       </Box>
       <Box component="span" sx={{ position: 'relative' }}>{children}</Box>
     </Box>

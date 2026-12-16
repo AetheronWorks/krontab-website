@@ -4,7 +4,7 @@ import Hero from './components/Hero';
 import HeroCentered from './components/HeroCentered';
 
 // The centred hero is the default. /?hero=split still shows the old split hero for comparison.
-const CENTERED = new URLSearchParams(window.location.search).get('hero') !== 'split';
+const CENTERED = typeof window === 'undefined' || new URLSearchParams(window.location.search).get('hero') !== 'split';
 import Week from './components/Week';
 import GetBack from './components/GetBack';
 import Stories from './components/Stories';
